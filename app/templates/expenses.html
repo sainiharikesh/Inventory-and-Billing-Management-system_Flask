@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% block title %}Expenses – GR Notebook House{% endblock %}
+{% block page_title %}💸 Expenses{% endblock %}
+
+{% block content %}
+<div class="grid-2" style="grid-template-columns:360px 1fr; gap:20px; align-items:start;">
+
+    <!-- Add Expense -->
+    <div style="display:flex;flex-direction:column;gap:16px;">
+        <div class="card">
+            <div class="card-title">Add Expense</div>
+            <div class="form-group mb-4">
+                <label>Expense Name</label>
+                <input type="text" id="expName" placeholder="e.g. Electricity Bill" style="width:100%;">
+            </div>
+            <div class="form-group mb-4">
+                <label>Amount (₹)</label>
+                <input type="number" id="expAmount" placeholder="0.00" min="0" step="0.01" style="width:100%;">
+            </div>
+            <div class="form-group mb-4">
+                <label>Date</label>
+                <input type="date" id="expDate" value="{{ today }}" style="width:100%;">
+            </div>
+            <button class="btn btn-primary w-full" onclick="addExpense()" style="justify-content:center;padding:11px;">
+                ＋ Add Expense
+            </button>
+        </div>
+
+        <!-- Date range search -->
+        <div class="card">
+            <div class="card-title">Search by Date Range</div>
+            <div class="form-group mb-4">
+                <label>From</label>
+                <input type="date" id="rangeStart" value="{{ today }}" style="width:100%;">
+            </div>
+            <div class="form-group mb-4">
+                <label>To</label>
+                <input type="date" id="rangeEnd" value="{{ today }}" style="width:100%;">
+            </div>
+            <button class="btn btn-ghost w-full" onclick="searchRange()" style="justify-content:center;">Search Range</button>
+        </div>
+    </div>
+
+    <!-- Expenses list -->
+    <div class="card" style="padding:0;overflow:hidden;">
+        <div style="padding:14px 18px;border-bottom:1px solid var(--rule);display:flex;justify-content:space-between;align-items:center;">
+            <div>
+                <span class="card-title" style="margin:0;">Expense Records</span>
+                <span class="text-muted text-sm" id="expSubtitle" style="margin-left:10px;">Today</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;">
+                <span class="text-muted text-sm">Total:</span>
+                <strong class="mono" id="expTotal">₹{{ "%.2f"|format(total) }}</strong>
+                <button class="btn btn-ghost btn-sm" onclick="loadToday()">Today</button>
+            </div>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Expense</th>
+                        <th class="num">Amount (₹)</th>
+                    </tr>
+                </thead>
+                <tbody id="expBody">
+                    {% for row in rows %}
+                    <tr>
+                        <td class="mono text-sm text-muted">{{ row[3] }}</td>
+                        <td>{{ row[1] }}</td>
+                        <td class="num mono">{{ "%.2f"|format(row[2]) }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="3" class="text-muted text-sm" style="padding:20px;text-align:center;">No expenses recorded today</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+async function addExpense() {
+    const name   = document.getElementById('expName').value.trim();
+    const amount = parseFloat(document.getElementById('expAmount').value);
+    const date   = document.getElementById('expDate').value;
+    if (!name || !amount || amount <= 0) { toast('Fill all fields with valid data', 'warn'); return; }
+
+    const { ok, data } = await api('/api/expenses/add', { body: JSON.stringify({name, amount, date}) });
+    if (ok) {
+        toast('Expense added', 'success');
+        document.getElementById('expName').value   = '';
+        document.getElementById('expAmount').value = '';
+        await loadToday();
+    } else {
+        toast(data.error, 'error');
+    }
+}
+
+async function loadToday() {
+    const today = new Date().toISOString().split('T')[0];
+    const r = await fetch('/api/expenses/by_date?date=' + today);
+    const rows = await r.json();
+    renderExpenses(rows, 'Today');
+}
+
+async function searchRange() {
+    const start = document.getElementById('rangeStart').value;
+    const end   = document.getElementById('rangeEnd').value;
+    const r = await fetch(`/api/expenses/range?start=${start}&end=${end}`);
+    const rows = await r.json();
+    renderExpenses(rows, start + ' → ' + end);
+}
+
+function renderExpenses(rows, subtitle) {
+    document.getElementById('expSubtitle').textContent = subtitle;
+    const total = rows.reduce((s, r) => s + parseFloat(r[2]), 0);
+    document.getElementById('expTotal').textContent = '₹' + total.toFixed(2);
+
+    const tbody = document.getElementById('expBody');
+    if (rows.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="3" class="text-muted text-sm" style="padding:20px;text-align:center;">No records found</td></tr>';
+        return;
+    }
+    tbody.innerHTML = rows.map(r => `
+        <tr>
+            <td class="mono text-sm text-muted">${r[3]}</td>
+            <td>${r[1]}</td>
+            <td class="num mono">${parseFloat(r[2]).toFixed(2)}</td>
+        </tr>
+    `).join('');
+}
+</script>
+{% endblock %}

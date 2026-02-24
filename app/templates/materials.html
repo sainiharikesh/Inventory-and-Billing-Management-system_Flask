@@ -1,0 +1,246 @@
+{% extends "base.html" %}
+{% block title %}Raw Materials – GR Notebook House{% endblock %}
+{% block page_title %}🧱 Raw Materials{% endblock %}
+
+{% block content %}
+{% if low_stock %}
+<div class="alert alert-warn" style="margin-bottom:18px;">
+    <strong>⚠ Low Stock Alert:</strong>
+    {% for m in low_stock %}{{ m[0] }} ({{ m[1] }}/{{ m[3] }} {{ m[2] }}){% if not loop.last %}, {% endif %}{% endfor %}
+</div>
+{% endif %}
+
+<div class="grid-2" style="margin-bottom:20px; grid-template-columns: 1fr 360px;">
+    <!-- Materials table -->
+    <div class="card" style="padding:0; overflow:hidden;">
+        <div style="padding:16px 20px; border-bottom:1px solid var(--rule); display:flex; justify-content:space-between; align-items:center;">
+            <span class="card-title" style="margin:0;">Inventory</span>
+            <button class="btn btn-primary btn-sm" onclick="openModal('addMatModal')">＋ Add Material</button>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Material</th>
+                        <th>Unit</th>
+                        <th class="num">Stock</th>
+                        <th class="num">Min Stock</th>
+                        <th class="num">Cost/Unit</th>
+                        <th class="center">Status</th>
+                        <th class="center">Purchase</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for m in materials %}
+                    <tr>
+                        <td style="font-weight:500;">{{ m.name }}</td>
+                        <td class="text-muted">{{ m.unit }}</td>
+                        <td class="num mono {% if m.stock < m.min_stock %}' style='color:var(--accent);font-weight:600;{% endif %}">
+                            {{ "%.2f"|format(m.stock) }}
+                        </td>
+                        <td class="num mono text-muted">{{ m.min_stock }}</td>
+                        <td class="num mono">₹{{ "%.2f"|format(m.cost_per_unit) }}</td>
+                        <td class="center">
+                            {% if m.stock < m.min_stock %}
+                            <span class="badge badge-red">Low</span>
+                            {% else %}
+                            <span class="badge badge-green">OK</span>
+                            {% endif %}
+                        </td>
+                        <td class="center">
+                            <button class="btn btn-ghost btn-sm"
+                                onclick="openPurchaseModal({{ m.id }}, '{{ m.name }}', '{{ m.unit }}')">
+                                Buy
+                            </button>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Right side cards -->
+    <div style="display:flex; flex-direction:column; gap:14px;">
+        <div class="card">
+            <div class="card-title">Quick Links</div>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+                <button class="btn btn-ghost w-full" onclick="showPurchaseHistory()" style="justify-content:center;">📋 Purchase History</button>
+                <button class="btn btn-ghost w-full" onclick="showConsumption()" style="justify-content:center;">📊 Consumption Report</button>
+            </div>
+        </div>
+
+        <div class="card" id="purchaseHistCard" style="display:none; max-height:400px; overflow:hidden; flex-direction:column;">
+            <div class="card-title">Purchase History</div>
+            <div class="table-wrap" style="overflow-y:auto; flex:1;">
+                <table id="purchaseTbl">
+                    <thead>
+                        <tr>
+                            <th>Date</th><th>Material</th><th class="num">Qty</th>
+                            <th class="num">Cost/U</th><th class="num">Total</th><th>Vendor</th>
+                        </tr>
+                    </thead>
+                    <tbody id="purchaseBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card" id="consumptionCard" style="display:none; max-height:400px; overflow:hidden; flex-direction:column;">
+            <div class="card-title">Consumption Report</div>
+            <div class="table-wrap" style="overflow-y:auto; flex:1;">
+                <table>
+                    <thead>
+                        <tr><th>Date</th><th>Material</th><th>Product</th><th class="num">Qty</th></tr>
+                    </thead>
+                    <tbody id="consumptionBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add Material Modal -->
+<div class="modal-overlay" id="addMatModal">
+    <div class="modal">
+        <button class="modal-close" onclick="closeModal('addMatModal')">✕</button>
+        <h3>Add Raw Material</h3>
+        <div class="form-group mb-4">
+            <label>Material Name</label>
+            <input type="text" id="matName" placeholder="e.g. A4 Paper Sheets" style="width:100%;">
+        </div>
+        <div class="form-row mb-4">
+            <div class="form-group" style="flex:1;">
+                <label>Unit</label>
+                <input type="text" id="matUnit" placeholder="Sheets / Kg / Pieces…">
+            </div>
+            <div class="form-group" style="flex:1;">
+                <label>Opening Stock</label>
+                <input type="number" id="matStock" placeholder="0" min="0">
+            </div>
+        </div>
+        <div class="form-group mb-4">
+            <label>Min Stock Alert Level</label>
+            <input type="number" id="matMinStock" placeholder="5" min="0" style="width:100%;">
+        </div>
+        <div style="display:flex;gap:10px;justify-content:flex-end;">
+            <button class="btn btn-ghost" onclick="closeModal('addMatModal')">Cancel</button>
+            <button class="btn btn-primary" onclick="addMaterial()">Add Material</button>
+        </div>
+    </div>
+</div>
+
+<!-- Purchase Modal -->
+<div class="modal-overlay" id="purchModal">
+    <div class="modal">
+        <button class="modal-close" onclick="closeModal('purchModal')">✕</button>
+        <h3>Record Purchase</h3>
+        <p class="text-muted text-sm mb-4" id="purchMatName"></p>
+        <input type="hidden" id="purchMatId">
+        <div class="form-row mb-4">
+            <div class="form-group" style="flex:1;">
+                <label>Quantity</label>
+                <input type="number" id="purchQty" placeholder="0" min="0" step="0.01" oninput="calcPurchTotal()">
+            </div>
+            <div class="form-group" style="flex:1;">
+                <label>Cost Per Unit (₹)</label>
+                <input type="number" id="purchCost" placeholder="0" min="0" step="0.01" oninput="calcPurchTotal()">
+            </div>
+        </div>
+        <div class="form-group mb-4">
+            <label>Vendor Name</label>
+            <input type="text" id="purchVendor" placeholder="Supplier name…" style="width:100%;">
+        </div>
+        <div style="background:var(--paper);border-radius:6px;padding:12px;margin-bottom:16px;display:flex;justify-content:space-between;">
+            <span class="text-muted text-sm">Total Cost</span>
+            <strong class="mono" id="purchTotal">₹0.00</strong>
+        </div>
+        <div style="display:flex;gap:10px;justify-content:flex-end;">
+            <button class="btn btn-ghost" onclick="closeModal('purchModal')">Cancel</button>
+            <button class="btn btn-sage" onclick="savePurchase()">Save Purchase</button>
+        </div>
+    </div>
+</div>
+
+<script>
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+function openPurchaseModal(matId, matName, unit) {
+    document.getElementById('purchMatId').value   = matId;
+    document.getElementById('purchMatName').textContent = matName + ' (' + unit + ')';
+    document.getElementById('purchQty').value     = '';
+    document.getElementById('purchCost').value    = '';
+    document.getElementById('purchVendor').value  = '';
+    document.getElementById('purchTotal').textContent = '₹0.00';
+    openModal('purchModal');
+}
+
+function calcPurchTotal() {
+    const qty  = parseFloat(document.getElementById('purchQty').value)  || 0;
+    const cost = parseFloat(document.getElementById('purchCost').value)  || 0;
+    document.getElementById('purchTotal').textContent = '₹' + (qty * cost).toFixed(2);
+}
+
+async function addMaterial() {
+    const name     = document.getElementById('matName').value.trim();
+    const unit     = document.getElementById('matUnit').value.trim();
+    const stock    = parseFloat(document.getElementById('matStock').value || 0);
+    const minStock = parseFloat(document.getElementById('matMinStock').value || 5);
+    if (!name || !unit) { toast('Fill all fields', 'warn'); return; }
+    const { ok, data } = await api('/api/materials/add', { body: JSON.stringify({name, unit, stock, min_stock: minStock}) });
+    if (ok) { toast('Material added', 'success'); closeModal('addMatModal'); location.reload(); }
+    else toast(data.error, 'error');
+}
+
+async function savePurchase() {
+    const matId  = document.getElementById('purchMatId').value;
+    const qty    = parseFloat(document.getElementById('purchQty').value);
+    const cost   = parseFloat(document.getElementById('purchCost').value);
+    const vendor = document.getElementById('purchVendor').value.trim();
+    if (!qty || !cost || qty <= 0 || cost <= 0) { toast('Enter valid qty and cost', 'warn'); return; }
+    const { ok, data } = await api('/api/materials/purchase', {
+        body: JSON.stringify({ material_id: matId, quantity: qty, cost_per_unit: cost, vendor })
+    });
+    if (ok) { toast('Purchase recorded', 'success'); closeModal('purchModal'); location.reload(); }
+    else toast(data.error, 'error');
+}
+
+async function showPurchaseHistory() {
+    const card = document.getElementById('purchaseHistCard');
+    const isOpen = card.style.display !== 'none';
+    card.style.display = isOpen ? 'none' : 'flex';
+    if (isOpen) return;
+    const r = await fetch('/api/materials/purchases');
+    const rows = await r.json();
+    const tbody = document.getElementById('purchaseBody');
+    tbody.innerHTML = rows.map(r => `
+        <tr>
+            <td class="text-sm mono">${r[0]}</td>
+            <td>${r[1]}</td>
+            <td class="num">${r[2]}</td>
+            <td class="num">₹${parseFloat(r[3]).toFixed(2)}</td>
+            <td class="num">₹${parseFloat(r[4]).toFixed(2)}</td>
+            <td class="text-muted text-sm">${r[5]}</td>
+        </tr>
+    `).join('');
+}
+
+async function showConsumption() {
+    const card = document.getElementById('consumptionCard');
+    const isOpen = card.style.display !== 'none';
+    card.style.display = isOpen ? 'none' : 'flex';
+    if (isOpen) return;
+    const r = await fetch('/api/materials/consumption');
+    const rows = await r.json();
+    const tbody = document.getElementById('consumptionBody');
+    tbody.innerHTML = rows.map(r => `
+        <tr>
+            <td class="text-sm mono">${r[0]}</td>
+            <td>${r[1]}</td>
+            <td>${r[2]}</td>
+            <td class="num">${r[3]}</td>
+        </tr>
+    `).join('');
+}
+</script>
+{% endblock %}

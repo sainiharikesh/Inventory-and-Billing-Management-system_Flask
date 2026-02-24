@@ -1,0 +1,17 @@
+{
+  "A4 Notebook 100 Pages": {
+    "A4 Paper Sheets": 100,
+    "Cover Cardboard": 2,
+    "Binding Glue": 0.05
+  },
+  "A4 Notebook 200 Pages": {
+    "A4 Paper Sheets": 200,
+    "Cover Cardboard": 2,
+    "Binding Glue": 0.08
+  },
+  "Spiral Notebook": {
+    "A4 Paper Sheets": 150,
+    "Cover Cardboard": 2,
+    "Spiral Wire": 1
+  }
+}

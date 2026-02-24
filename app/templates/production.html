@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% block title %}Production – GR Notebook House{% endblock %}
+{% block page_title %}🏭 Production{% endblock %}
+
+{% block content %}
+<div class="grid-2" style="grid-template-columns: 380px 1fr; gap:20px;">
+
+    <!-- Production form -->
+    <div style="display:flex;flex-direction:column;gap:16px;">
+        <div class="card">
+            <div class="card-title">Produce Notebooks</div>
+            <div class="form-group mb-4">
+                <label>Product</label>
+                <select id="prodSelect" style="width:100%;">
+                    {% for p in products %}
+                    <option value="{{ p.name }}">{{ p.name }} (Stock: {{ p.stock }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group mb-4">
+                <label>Quantity to Produce</label>
+                <input type="number" id="prodQty" value="1" min="1" style="width:100%;">
+            </div>
+            <button class="btn btn-primary w-full" onclick="produce()" style="justify-content:center;padding:12px;">
+                🏭 Produce
+            </button>
+        </div>
+
+        <div class="card">
+            <div class="card-title">Bill of Materials (BOM)</div>
+            <p class="text-muted text-sm">
+                Select a product above and check the BOM — materials are automatically
+                deducted from inventory when production is recorded.
+            </p>
+        </div>
+    </div>
+
+    <!-- History -->
+    <div class="card" style="padding:0; overflow:hidden; display:flex; flex-direction:column;">
+        <div style="padding:16px 20px; border-bottom:1px solid var(--rule);">
+            <div class="card-title" style="margin-bottom:10px;">Production History</div>
+            <div class="form-row" style="align-items:flex-end;">
+                <div class="form-group">
+                    <label>From</label>
+                    <input type="date" id="histStart" value="{{ history[0][3] if history else '' }}">
+                </div>
+                <div class="form-group">
+                    <label>To</label>
+                    <input type="date" id="histEnd">
+                </div>
+                <button class="btn btn-ghost btn-sm" onclick="loadHistory()">Search</button>
+            </div>
+        </div>
+        <div class="table-wrap" style="flex:1; overflow-y:auto;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Product</th>
+                        <th class="num">Qty Produced</th>
+                        <th class="num">Material Cost (₹)</th>
+                        <th>Date</th>
+                    </tr>
+                </thead>
+                <tbody id="histBody">
+                    {% for h in history %}
+                    <tr>
+                        <td>{{ h[0] }}</td>
+                        <td class="num mono">{{ h[1] }}</td>
+                        <td class="num mono">{{ "%.2f"|format(h[2]) }}</td>
+                        <td class="mono text-sm text-muted">{{ h[3] }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div style="padding:12px 20px; border-top:1px solid var(--rule); background:var(--paper); display:flex; justify-content:space-between;">
+            <span class="text-muted text-sm">Total Produced: <strong id="totalQty">{{ history|sum(attribute=1) if history else 0 }}</strong></span>
+            <span class="text-muted text-sm">Total Cost: <strong class="mono" id="totalCost">₹{{ "%.2f"|format(history|sum(attribute=2)) if history else "0.00" }}</strong></span>
+        </div>
+    </div>
+</div>
+
+<script>
+// Set date defaults
+const today = new Date().toISOString().split('T')[0];
+if (!document.getElementById('histStart').value) document.getElementById('histStart').value = today;
+document.getElementById('histEnd').value = today;
+
+async function produce() {
+    const productName = document.getElementById('prodSelect').value;
+    const qty = parseInt(document.getElementById('prodQty').value);
+    if (!productName || qty <= 0) { toast('Enter valid product and quantity', 'warn'); return; }
+
+    const { ok, data } = await api('/api/production/produce', {
+        body: JSON.stringify({ product_name: productName, quantity: qty })
+    });
+
+    if (!ok) { toast(data.error, 'error'); return; }
+
+    toast(`✅ Produced ${qty} × ${productName}  |  Material Cost: ₹${data.material_cost.toFixed(2)}`, 'success', 5000);
+    document.getElementById('prodQty').value = 1;
+    await loadHistory();
+
+    // Update select stock display
+    const sel = document.getElementById('prodSelect');
+    for (let opt of sel.options) {
+        if (opt.value === productName) {
+            opt.text = productName + ' (Stock: ' + data.new_stock + ')';
+            break;
+        }
+    }
+}
+
+async function loadHistory() {
+    const start = document.getElementById('histStart').value;
+    const end   = document.getElementById('histEnd').value;
+    const r = await fetch(`/api/production/history?start=${start}&end=${end}`);
+    const rows = await r.json();
+
+    const tbody = document.getElementById('histBody');
+    tbody.innerHTML = rows.map(r => `
+        <tr>
+            <td>${r[0]}</td>
+            <td class="num mono">${r[1]}</td>
+            <td class="num mono">${parseFloat(r[2]).toFixed(2)}</td>
+            <td class="mono text-sm text-muted">${r[3]}</td>
+        </tr>
+    `).join('');
+
+    const totalQty  = rows.reduce((s, r) => s + r[1], 0);
+    const totalCost = rows.reduce((s, r) => s + (r[2] || 0), 0);
+    document.getElementById('totalQty').textContent  = totalQty;
+    document.getElementById('totalCost').textContent = '₹' + totalCost.toFixed(2);
+}
+</script>
+{% endblock %}

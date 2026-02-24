@@ -1,0 +1,9 @@
+[
+    {"name": "A4 Notebook 100 Pages", "price": 50, "stock": 50},
+    {"name": "A4 Notebook 200 Pages", "price": 90, "stock": 40},
+    {"name": "A5 Notebook 100 Pages", "price": 35, "stock": 60},
+    {"name": "Spiral Notebook", "price": 70, "stock": 30},
+    {"name": "Drawing Book", "price": 60, "stock": 25},
+    {"name": "Practical Notebook", "price": 40, "stock": 70},
+    {"name": "Math Notebook", "price": 45, "stock": 55}
+]

@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}Products – GR Notebook House{% endblock %}
+{% block page_title %}📦 Products{% endblock %}
+
+{% block content %}
+<div class="section-header">
+    <h2>Product Catalogue</h2>
+    <button class="btn btn-primary" onclick="openAddModal()">＋ Add Product</button>
+</div>
+
+<div class="card">
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Name</th>
+                    <th class="num">Price (₹)</th>
+                    <th class="num">Stock</th>
+                    <th class="center">Status</th>
+                    <th class="center">Actions</th>
+                </tr>
+            </thead>
+            <tbody id="prodBody">
+                {% for p in products %}
+                <tr id="row-{{ loop.index0 }}">
+                    <td class="text-muted mono">{{ loop.index }}</td>
+                    <td style="font-weight:500;">{{ p.name }}</td>
+                    <td class="num mono">{{ p.price }}</td>
+                    <td class="num mono" id="stock-{{ loop.index0 }}">{{ p.stock }}</td>
+                    <td class="center">
+                        {% if p.stock == 0 %}
+                        <span class="badge badge-red">Out of Stock</span>
+                        {% elif p.stock < 10 %}
+                        <span class="badge badge-gold">Low</span>
+                        {% else %}
+                        <span class="badge badge-green">OK</span>
+                        {% endif %}
+                    </td>
+                    <td class="center">
+                        <button class="btn btn-ghost btn-sm" onclick="openStockModal('{{ p.name }}', {{ p.stock }})">Edit Stock</button>
+                        <button class="btn btn-danger btn-sm" onclick="deleteProduct('{{ p.name }}')">Delete</button>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Add Product Modal -->
+<div class="modal-overlay" id="addModal">
+    <div class="modal">
+        <button class="modal-close" onclick="closeModal('addModal')">✕</button>
+        <h3>Add New Product</h3>
+        <div class="form-group mb-4">
+            <label>Product Name</label>
+            <input type="text" id="newName" placeholder="e.g. A4 Notebook 100 Pages" style="width:100%;">
+        </div>
+        <div class="form-row mb-4">
+            <div class="form-group" style="flex:1;">
+                <label>Price (₹)</label>
+                <input type="number" id="newPrice" placeholder="50" min="0">
+            </div>
+            <div class="form-group" style="flex:1;">
+                <label>Initial Stock</label>
+                <input type="number" id="newStock" placeholder="0" min="0">
+            </div>
+        </div>
+        <div style="display:flex;gap:10px;justify-content:flex-end;">
+            <button class="btn btn-ghost" onclick="closeModal('addModal')">Cancel</button>
+            <button class="btn btn-primary" onclick="addProduct()">Add Product</button>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Stock Modal -->
+<div class="modal-overlay" id="stockModal">
+    <div class="modal">
+        <button class="modal-close" onclick="closeModal('stockModal')">✕</button>
+        <h3>Update Stock</h3>
+        <p class="text-muted text-sm mb-4" id="editProductName"></p>
+        <div class="form-group mb-4">
+            <label>New Stock Quantity</label>
+            <input type="number" id="editStockVal" min="0" style="width:100%;">
+        </div>
+        <div style="display:flex;gap:10px;justify-content:flex-end;">
+            <button class="btn btn-ghost" onclick="closeModal('stockModal')">Cancel</button>
+            <button class="btn btn-sage" onclick="updateStock()">Update Stock</button>
+        </div>
+    </div>
+</div>
+
+<script>
+let editingProductName = '';
+
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+function openAddModal() { openModal('addModal'); }
+
+function openStockModal(name, stock) {
+    editingProductName = name;
+    document.getElementById('editProductName').textContent = name;
+    document.getElementById('editStockVal').value = stock;
+    openModal('stockModal');
+}
+
+async function addProduct() {
+    const name  = document.getElementById('newName').value.trim();
+    const price = parseFloat(document.getElementById('newPrice').value);
+    const stock = parseInt(document.getElementById('newStock').value || 0);
+    if (!name || !price) { toast('Fill all fields', 'warn'); return; }
+    const { ok, data } = await api('/api/products/add', { body: JSON.stringify({name, price, stock}) });
+    if (ok) { toast('Product added', 'success'); closeModal('addModal'); location.reload(); }
+    else toast(data.error, 'error');
+}
+
+async function deleteProduct(name) {
+    if (!confirm(`Delete "${name}"? This cannot be undone.`)) return;
+    const { ok, data } = await api('/api/products/delete', { body: JSON.stringify({name}) });
+    if (ok) { toast('Deleted', 'success'); location.reload(); }
+    else toast(data.error, 'error');
+}
+
+async function updateStock() {
+    const stock = parseInt(document.getElementById('editStockVal').value);
+    const { ok, data } = await api('/api/products/update_stock', {
+        body: JSON.stringify({ name: editingProductName, stock })
+    });
+    if (ok) { toast('Stock updated', 'success'); closeModal('stockModal'); location.reload(); }
+    else toast(data.error, 'error');
+}
+</script>
+{% endblock %}

@@ -1,0 +1,383 @@
+{% extends "base.html" %}
+{% block title %}Billing – GR Notebook House{% endblock %}
+{% block page_title %}🧾 New Bill{% endblock %}
+
+{% block extra_head %}
+<style>
+.billing-grid {
+    display: grid;
+    grid-template-columns: 280px 1fr 340px;
+    gap: 18px;
+    height: calc(100vh - 140px);
+}
+
+.product-list { overflow-y: auto; }
+
+.product-item {
+    padding: 10px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.12s;
+    border: 1px solid transparent;
+    margin-bottom: 4px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.product-item:hover { background: rgba(200,82,42,0.06); border-color: rgba(200,82,42,0.2); }
+.product-item.selected { background: rgba(200,82,42,0.1); border-color: var(--accent); }
+.product-item .p-name { font-size: 0.84rem; font-weight: 500; }
+.product-item .p-price { font-size: 0.8rem; color: var(--accent); font-family: 'JetBrains Mono', monospace; font-weight: 600; }
+.product-item .p-stock { font-size: 0.72rem; color: var(--muted); }
+
+.bill-area {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    overflow: hidden;
+}
+
+.customer-form {
+    background: var(--cream);
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    padding: 16px;
+}
+
+.customer-form .form-row { gap: 14px; }
+
+.bill-table-wrap {
+    flex: 1;
+    background: var(--cream);
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.bill-table-wrap .table-scroll { overflow-y: auto; flex: 1; }
+
+.bill-total-bar {
+    padding: 14px 18px;
+    border-top: 2px solid var(--rule);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--paper);
+}
+
+.bill-total-bar .total-label { font-size: 0.8rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+.bill-total-bar .total-value { font-size: 1.4rem; font-weight: 700; font-family: 'JetBrains Mono', monospace; color: var(--sage); }
+
+.right-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.add-item-card {
+    background: var(--cream);
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    padding: 18px;
+}
+
+.selected-product-info {
+    background: rgba(200,82,42,0.06);
+    border: 1px solid rgba(200,82,42,0.2);
+    border-radius: 6px;
+    padding: 12px;
+    margin-bottom: 14px;
+    font-size: 0.82rem;
+    display: none;
+}
+
+.selected-product-info.show { display: block; }
+.selected-product-info strong { font-size: 0.95rem; }
+
+.action-buttons { display: flex; flex-direction: column; gap: 8px; }
+.action-buttons .btn { justify-content: center; padding: 11px; }
+
+.bill-no-box {
+    background: var(--ink);
+    color: rgba(255,255,255,0.7);
+    border-radius: 6px;
+    padding: 10px 14px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.8rem;
+    letter-spacing: 0.1em;
+}
+
+.bill-no-box span { color: #fff; font-size: 1rem; }
+
+.remove-row-btn {
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: var(--muted);
+    font-size: 0.9rem;
+    padding: 2px 6px;
+    border-radius: 3px;
+    transition: all 0.1s;
+}
+.remove-row-btn:hover { background: #fde8e8; color: var(--accent); }
+
+.search-input {
+    width: 100%;
+    padding: 9px 12px;
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    font-family: 'Sora', sans-serif;
+    font-size: 0.85rem;
+    margin-bottom: 10px;
+    background: #fff;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="billing-grid">
+    <!-- Left: Product list -->
+    <div class="card" style="padding:16px; overflow:hidden; display:flex; flex-direction:column;">
+        <div class="card-title">Products</div>
+        <input type="text" class="search-input" placeholder="Search product…" id="productSearch" oninput="filterProducts()">
+        <div class="product-list" id="productList">
+            {% for p in products %}
+            <div class="product-item" data-name="{{ p.name }}" data-price="{{ p.price }}" data-stock="{{ p.stock }}"
+                 onclick="selectProduct(this)">
+                <div>
+                    <div class="p-name">{{ p.name }}</div>
+                    <div class="p-stock">Stock: {{ p.stock }}</div>
+                </div>
+                <div class="p-price">₹{{ p.price }}</div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Middle: Bill -->
+    <div class="bill-area">
+        <!-- Customer info -->
+        <div class="customer-form">
+            <div class="card-title" style="margin-bottom:10px;">Customer Details</div>
+            <div class="form-row">
+                <div class="form-group" style="flex:1;">
+                    <label>Customer Name</label>
+                    <input type="text" id="custName" placeholder="Enter name…">
+                </div>
+                <div class="form-group" style="flex:1;">
+                    <label>Phone</label>
+                    <input type="text" id="custPhone" placeholder="Mobile number…">
+                </div>
+                <div class="bill-no-box">
+                    Bill #<br><span id="billNoDisplay">{{ bill_no }}</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bill table -->
+        <div class="bill-table-wrap">
+            <div class="table-scroll">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Item</th>
+                            <th class="num">Price</th>
+                            <th class="num">Qty</th>
+                            <th class="num">Total</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="billBody">
+                        {% for item in bill_items %}
+                        <tr>
+                            <td>{{ item[0] }}</td>
+                            <td class="num">₹{{ item[1] }}</td>
+                            <td class="num">{{ item[2] }}</td>
+                            <td class="num">₹{{ item[3] }}</td>
+                            <td><button class="remove-row-btn" onclick="removeItem({{ loop.index0 }})">✕</button></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="bill-total-bar">
+                <span class="total-label">Grand Total</span>
+                <span class="total-value" id="grandTotal">₹{{ grand_total }}</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right: Controls -->
+    <div class="right-panel">
+        <div class="add-item-card">
+            <div class="card-title">Add to Bill</div>
+            <div class="selected-product-info" id="selInfo">
+                <strong id="selName">—</strong><br>
+                <span class="text-muted">Price: </span><span id="selPrice" class="mono">—</span>
+                &nbsp;|&nbsp;
+                <span class="text-muted">Stock: </span><span id="selStock">—</span>
+            </div>
+            <div class="form-group mb-4">
+                <label>Quantity</label>
+                <input type="number" id="qtyInput" value="1" min="1" style="width:100%;">
+            </div>
+            <button class="btn btn-sage w-full" onclick="addToBill()" style="justify-content:center;padding:11px;">
+                ＋ Add to Bill
+            </button>
+        </div>
+
+        <div class="action-buttons">
+            <button class="btn btn-primary" onclick="saveBill()">💾 Save &amp; Generate Invoice</button>
+            <button class="btn btn-ghost"   onclick="clearBill()">🗑 Clear Bill</button>
+        </div>
+
+        <div class="card" style="padding:14px;">
+            <div class="card-title">Cancel Bill</div>
+            <div class="form-group mb-4">
+                <label>Bill Number</label>
+                <input type="text" id="cancelBillNo" placeholder="e.g. A3B4C5D6" style="width:100%;text-transform:uppercase;">
+            </div>
+            <button class="btn btn-danger btn-sm w-full" onclick="cancelBill()" style="justify-content:center;">Cancel Bill</button>
+        </div>
+
+        <div class="card" style="padding:14px;">
+            <div class="card-title">Today's Summary</div>
+            <div style="display:flex;flex-direction:column;gap:6px;font-size:0.82rem;">
+                <div style="display:flex;justify-content:space-between;">
+                    <span class="text-muted">Sales</span>
+                    <span class="mono" id="sumSales">₹{{ "%.0f"|format(today_sales) }}</span>
+                </div>
+                <div style="display:flex;justify-content:space-between;">
+                    <span class="text-muted">Net Profit</span>
+                    <span class="mono" id="sumProfit">₹{{ "%.0f"|format(today_profit) }}</span>
+                </div>
+                {% if low_stock_count > 0 %}
+                <div style="margin-top:8px;padding:6px 10px;background:#fef3cd;border-radius:4px;font-size:0.76rem;color:#664d03;">
+                    <span class="low-stock-dot"></span>{{ low_stock_count }} material(s) low on stock
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let selectedProduct = null;
+
+function filterProducts() {
+    const q = document.getElementById('productSearch').value.toLowerCase();
+    document.querySelectorAll('.product-item').forEach(el => {
+        el.style.display = el.dataset.name.toLowerCase().includes(q) ? '' : 'none';
+    });
+}
+
+function selectProduct(el) {
+    document.querySelectorAll('.product-item').forEach(e => e.classList.remove('selected'));
+    el.classList.add('selected');
+    selectedProduct = { name: el.dataset.name, price: parseFloat(el.dataset.price), stock: parseInt(el.dataset.stock) };
+    document.getElementById('selName').textContent  = selectedProduct.name;
+    document.getElementById('selPrice').textContent = '₹' + selectedProduct.price;
+    document.getElementById('selStock').textContent = selectedProduct.stock;
+    document.getElementById('selInfo').classList.add('show');
+    document.getElementById('qtyInput').focus();
+}
+
+function refreshBillTable(items, grandTotal) {
+    const tbody = document.getElementById('billBody');
+    tbody.innerHTML = '';
+    items.forEach((item, i) => {
+        tbody.innerHTML += `<tr>
+            <td>${item[0]}</td>
+            <td class="num">₹${item[1]}</td>
+            <td class="num">${item[2]}</td>
+            <td class="num">₹${item[3]}</td>
+            <td><button class="remove-row-btn" onclick="removeItem(${i})">✕</button></td>
+        </tr>`;
+    });
+    document.getElementById('grandTotal').textContent = '₹' + grandTotal.toLocaleString('en-IN');
+}
+
+async function addToBill() {
+    if (!selectedProduct) { toast('Select a product first', 'warn'); return; }
+    const qty = parseInt(document.getElementById('qtyInput').value);
+    if (qty <= 0) { toast('Enter a valid quantity', 'warn'); return; }
+
+    const { ok, data } = await api('/api/bill/add', {
+        body: JSON.stringify({ name: selectedProduct.name, qty })
+    });
+
+    if (!ok) { toast(data.error, 'error'); return; }
+
+    refreshBillTable(data.items, data.grand_total);
+    // Update stock display
+    const el = document.querySelector(`.product-item[data-name="${selectedProduct.name}"]`);
+    if (el) {
+        el.dataset.stock = data.new_stock;
+        el.querySelector('.p-stock').textContent = 'Stock: ' + data.new_stock;
+        document.getElementById('selStock').textContent = data.new_stock;
+    }
+    toast(`Added ${qty} × ${selectedProduct.name}`, 'success');
+    document.getElementById('qtyInput').value = 1;
+}
+
+async function removeItem(idx) {
+    const { ok, data } = await api('/api/bill/remove_item', { body: JSON.stringify({ index: idx }) });
+    if (ok) refreshBillTable(data.items, data.grand_total);
+}
+
+async function clearBill() {
+    if (!confirm('Clear current bill? Stock will be restored.')) return;
+    const { ok, data } = await api('/api/bill/clear');
+    if (ok) {
+        refreshBillTable([], 0);
+        document.getElementById('billNoDisplay').textContent = data.bill_no;
+        document.getElementById('custName').value  = '';
+        document.getElementById('custPhone').value = '';
+        toast('Bill cleared', 'success');
+    }
+}
+
+async function saveBill() {
+    const custName  = document.getElementById('custName').value.trim();
+    const custPhone = document.getElementById('custPhone').value.trim();
+    if (!custName || !custPhone) { toast('Enter customer name and phone', 'warn'); return; }
+
+    const { ok, data } = await api('/api/bill/save', {
+        body: JSON.stringify({ customer_name: custName, phone: custPhone })
+    });
+
+    if (!ok) { toast(data.error, 'error'); return; }
+
+    toast('Bill saved! Downloading invoice…', 'success');
+    setTimeout(() => { window.location.href = data.invoice_url; }, 800);
+    refreshBillTable([], 0);
+    document.getElementById('billNoDisplay').textContent = data.bill_no;
+    document.getElementById('custName').value  = '';
+    document.getElementById('custPhone').value = '';
+    loadSidebarSummary();
+
+    // Reload page to refresh stock
+    setTimeout(() => location.reload(), 2000);
+}
+
+async function cancelBill() {
+    const bn = document.getElementById('cancelBillNo').value.trim().toUpperCase();
+    if (!bn) { toast('Enter bill number', 'warn'); return; }
+    const { ok, data } = await api('/api/bill/cancel', { body: JSON.stringify({ bill_number: bn }) });
+    if (ok) {
+        toast('Bill ' + bn + ' cancelled. Stock restored.', 'success');
+        document.getElementById('cancelBillNo').value = '';
+        setTimeout(() => location.reload(), 1500);
+    } else {
+        toast(data.error, 'error');
+    }
+}
+
+document.getElementById('qtyInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') addToBill();
+});
+</script>
+{% endblock %}

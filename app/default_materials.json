@@ -1,0 +1,12 @@
+[
+    {"name": "A4 Paper Sheets", "unit": "Sheets", "quantity": 5000, "cost_per_unit": 0, "min_stock": 100},
+    {"name": "A5 Paper Sheets", "unit": "Sheets", "quantity": 5000, "cost_per_unit": 0, "min_stock": 100},
+    {"name": "Cover Cardboard", "unit": "Pieces", "quantity": 5000, "cost_per_unit": 0, "min_stock": 20},
+    {"name": "Printed Cover Sheet", "unit": "Sheets", "quantity": 5000, "cost_per_unit": 0, "min_stock": 50},
+    {"name": "Binding Glue", "unit": "Kg", "quantity": 5000, "cost_per_unit": 0, "min_stock": 2},
+    {"name": "Spiral Wire", "unit": "Pieces", "quantity": 5000, "cost_per_unit": 0, "min_stock": 50},
+    {"name": "Thread", "unit": "Roll", "quantity": 5000, "cost_per_unit": 0, "min_stock": 5},
+    {"name": "Staple Pins", "unit": "Box", "quantity": 5000, "cost_per_unit": 0, "min_stock": 5},
+    {"name": "Packing Plastic", "unit": "Kg", "quantity": 5000, "cost_per_unit": 0, "min_stock": 2},
+    {"name": "Carton Box", "unit": "Pieces", "quantity": 5000, "cost_per_unit": 0, "min_stock": 10}
+]

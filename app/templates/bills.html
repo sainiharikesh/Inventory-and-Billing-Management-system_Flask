@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}Bills – GR Notebook House{% endblock %}
+{% block page_title %}🔍 Bills Search{% endblock %}
+
+{% block content %}
+<div class="grid-2" style="gap:20px; align-items:start;">
+    <div>
+        <!-- Search by date -->
+        <div class="card mb-4" style="margin-bottom:18px;">
+            <div class="card-title">Search Bills by Date</div>
+            <div class="form-row">
+                <div class="form-group" style="flex:1;">
+                    <label>Date</label>
+                    <input type="date" id="searchDate" value="{{ search_date }}">
+                </div>
+                <button class="btn btn-primary" onclick="searchBills()" style="margin-top:auto;">Search</button>
+            </div>
+        </div>
+
+        <!-- Results -->
+        <div class="card" style="padding:0; overflow:hidden;">
+            <div style="padding:14px 18px; border-bottom:1px solid var(--rule);">
+                <span class="card-title" style="margin:0;">Results</span>
+                <span class="text-muted text-sm" id="resultCount" style="margin-left:10px;"></span>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Bill No</th>
+                            <th>Customer</th>
+                            <th>Phone</th>
+                            <th>Date</th>
+                            <th class="num">Total</th>
+                            <th class="center">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="billResults">
+                        {% for r in results %}
+                        <tr>
+                            <td class="mono text-sm">{{ r[0] }}</td>
+                            <td>{{ r[1] }}</td>
+                            <td class="text-muted">{{ r[2] }}</td>
+                            <td class="text-sm mono">{{ r[3] }}</td>
+                            <td class="num mono">₹{{ "%.2f"|format(r[4]) }}</td>
+                            <td class="center">
+                                <span class="badge {{ 'badge-green' if r[5] == 'ACTIVE' else 'badge-red' }}">{{ r[5] }}</span>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Monthly summary -->
+    <div class="card">
+        <div class="card-title">Monthly Summary</div>
+        <div class="form-row mb-4">
+            <div class="form-group" style="flex:1;">
+                <label>Month (YYYY-MM)</label>
+                <input type="month" id="monthInput" value="{{ search_date[:7] }}">
+            </div>
+            <button class="btn btn-ghost" onclick="loadMonthlySummary()" style="margin-top:auto;">Load</button>
+        </div>
+        <div style="background:var(--paper);border-radius:6px;padding:18px;text-align:center;display:none;" id="monthlySummaryBox">
+            <div class="text-muted text-sm mb-4">Active Bills</div>
+            <div style="font-size:2rem;font-weight:700;font-family:'JetBrains Mono',monospace;" id="mCount">0</div>
+            <hr class="divider">
+            <div class="text-muted text-sm mb-4">Total Sales</div>
+            <div style="font-size:1.5rem;font-weight:700;color:var(--sage);font-family:'JetBrains Mono',monospace;" id="mTotal">₹0</div>
+        </div>
+    </div>
+</div>
+
+<script>
+async function searchBills() {
+    const date = document.getElementById('searchDate').value;
+    const r    = await fetch('/api/bills/search?date=' + date);
+    const rows = await r.json();
+
+    document.getElementById('resultCount').textContent = rows.length + ' result(s)';
+
+    const tbody = document.getElementById('billResults');
+    tbody.innerHTML = rows.map(r => `
+        <tr>
+            <td class="mono text-sm">${r[0]}</td>
+            <td>${r[1]}</td>
+            <td class="text-muted">${r[2]}</td>
+            <td class="text-sm mono">${r[3]}</td>
+            <td class="num mono">₹${parseFloat(r[4]).toFixed(2)}</td>
+            <td class="center">
+                <span class="badge ${r[5] === 'ACTIVE' ? 'badge-green' : 'badge-red'}">${r[5]}</span>
+            </td>
+        </tr>
+    `).join('');
+}
+
+async function loadMonthlySummary() {
+    const month = document.getElementById('monthInput').value;
+    const r = await fetch('/api/bills/monthly?month=' + month);
+    const d = await r.json();
+    document.getElementById('mCount').textContent = d.count;
+    document.getElementById('mTotal').textContent = '₹' + d.total.toLocaleString('en-IN', {maximumFractionDigits:2});
+    document.getElementById('monthlySummaryBox').style.display = 'block';
+}
+
+// Auto-load today's results
+document.getElementById('resultCount').textContent = '{{ results|length }} result(s)';
+</script>
+{% endblock %}
